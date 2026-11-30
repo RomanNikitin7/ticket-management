@@ -3,6 +3,7 @@ import axios from "axios";
 import { authClient } from "@/lib/auth-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -36,6 +37,49 @@ async function fetchUsers(signal: AbortSignal) {
   return data.users;
 }
 
+function UsersTableHeader() {
+  return (
+    <TableHeader>
+      <TableRow>
+        <TableHead className="px-4">Name</TableHead>
+        <TableHead className="px-4">Email</TableHead>
+        <TableHead className="px-4">Role</TableHead>
+        <TableHead className="px-4">Status</TableHead>
+        <TableHead className="px-4">Created</TableHead>
+      </TableRow>
+    </TableHeader>
+  );
+}
+
+// Placeholder widths, one per column. The badge columns are pill-shaped.
+const skeletonCells = ["w-28", "w-44", "w-14 rounded-full", "w-14 rounded-full", "w-24"];
+
+function UsersSkeleton() {
+  return (
+    <div role="status">
+      {/* Screen readers get this text instead of the placeholder table. */}
+      <span className="sr-only">Loading users...</span>
+      <div aria-hidden="true" className="overflow-hidden rounded-xl bg-paper ring-1 ring-ink/10">
+        <Table>
+          <UsersTableHeader />
+          <TableBody>
+            {Array.from({ length: 5 }, (_, row) => (
+              <TableRow key={row}>
+                {skeletonCells.map((width, column) => (
+                  <TableCell key={column} className="px-4 py-3">
+                    {/* The default bg-muted is barely visible on paper. */}
+                    <Skeleton className={`h-5 bg-ink/10 ${width}`} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
 export default function Users() {
   const { data: session } = authClient.useSession();
   const {
@@ -56,9 +100,7 @@ export default function Users() {
 
       <div className="mt-8">
         {isPending ? (
-          <p role="status" className="text-sm text-ink/70">
-            Loading users...
-          </p>
+          <UsersSkeleton />
         ) : isError ? (
           // Checked before the data, so a failed refetch hides the cached list.
           <div
@@ -75,15 +117,7 @@ export default function Users() {
         ) : (
             <div className="overflow-hidden rounded-xl bg-paper ring-1 ring-ink/10">
               <Table aria-label="Users">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="px-4">Name</TableHead>
-                    <TableHead className="px-4">Email</TableHead>
-                    <TableHead className="px-4">Role</TableHead>
-                    <TableHead className="px-4">Status</TableHead>
-                    <TableHead className="px-4">Created</TableHead>
-                  </TableRow>
-                </TableHeader>
+                <UsersTableHeader />
                 <TableBody>
                   {users.map((user) => (
                     <TableRow key={user.id}>
