@@ -21,7 +21,7 @@ bun run test:e2e              # same as `test`, from the repo root
 - The test API runs with `--no-env-file`, but any env var the server needs must come from `.env.test` or the config; Prisma CLI still loads `server/.env` without overriding those.
 - Do not set `NODE_ENV=test` or `TEST` for the servers: Better Auth would skip its origin check. Rate limiting is off in tests because they do not run in production mode.
 - The `setup` project (`tests/auth.setup.ts`) saves one session per role to `e2e/.auth/` (gitignored by `e2e/.gitignore`). Tests start signed out; opt in with `test.use({ storageState: storageStatePath.admin })` or `.agent`.
-- Helpers are in `tests/support/`: `auth.ts` (sign-in steps, shared users, request tracking and holding) and `db.ts` (throwaway users, deactivation, session expiry, reading a user's row). `db.ts` runs `db-cli.ts` with Bun against the test database; it refuses databases not ending in `_test` and emails outside `@throwaway.example.com`.
+- Helpers are in `tests/support/`: `auth.ts` (sign-in steps, shared users, request tracking and holding) and `db.ts` (throwaway users, deactivation, session expiry, setting `createdAt` and `id`, reading a user's row). `db.ts` runs `db-cli.ts` with Bun against the test database; it refuses databases not ending in `_test` and emails outside `@throwaway.example.com`.
 
 ## Scope
 

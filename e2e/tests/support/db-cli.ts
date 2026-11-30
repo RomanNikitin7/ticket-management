@@ -56,6 +56,14 @@ async function run() {
         data: { active: command.active },
       });
       return true;
+    // Sets what the user list is ordered by. Sessions and accounts follow a
+    // new id (ON UPDATE CASCADE).
+    case "setSortKeys":
+      await prisma.user.update({
+        where: { email },
+        data: { createdAt: new Date(command.createdAt), id: command.id },
+      });
+      return true;
     // Moves the expiry of all of this user's sessions.
     case "setSessionExpiry": {
       const { count } = await prisma.session.updateMany({

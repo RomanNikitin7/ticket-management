@@ -43,6 +43,10 @@ export const getDbUser = (email: string) =>
 export const setActive = (email: string, active: boolean) =>
   run<boolean>({ action: "setActive", email, active });
 
+/** Sets a user's createdAt and, optionally, id: what the user list sorts by. */
+export const setSortKeys = (email: string, createdAt: string, id?: string) =>
+  run<boolean>({ action: "setSortKeys", email, createdAt, id });
+
 /** Returns the number of sessions changed. */
 export const setSessionExpiry = (email: string, expiresInSeconds: number) =>
   run<number>({ action: "setSessionExpiry", email, expiresInSeconds });

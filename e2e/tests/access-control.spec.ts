@@ -1,5 +1,5 @@
-// Client-side routing and roles. There is no user-management API yet, so
-// these checks cannot prove any server-side role enforcement.
+// Client-side routing and roles. These checks cannot prove any server-side
+// role enforcement: users-api.spec.ts covers that for GET /api/users.
 import { expect, test, type Page } from "@playwright/test";
 import {
   expectOnLogin,
@@ -8,7 +8,8 @@ import {
   storageStatePath,
 } from "./support/auth";
 
-const usersHeading = (page: Page) => page.getByRole("heading", { name: "Users" });
+const usersHeading = (page: Page) =>
+  page.getByRole("heading", { level: 1, name: "Users", exact: true });
 const usersLink = (page: Page) => page.getByRole("link", { name: "Users" });
 
 /** Records protected content that appears at any moment, however briefly. */

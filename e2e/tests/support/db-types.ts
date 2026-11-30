@@ -15,4 +15,5 @@ export type DbCommand =
   | { action: "createUser"; email: string; name: string; password: string; role: Role }
   | { action: "getUser"; email: string }
   | { action: "setActive"; email: string; active: boolean }
+  | { action: "setSortKeys"; email: string; createdAt: string; id?: string }
   | { action: "setSessionExpiry"; email: string; expiresInSeconds: number };

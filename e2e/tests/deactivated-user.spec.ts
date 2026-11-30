@@ -1,7 +1,7 @@
 // Known gaps (CLAUDE.md, Authentication): user.active is checked only by
-// requireAuth, which no route uses yet. These tests state the correct
-// behaviour, one per defect. test.fail() comes after the setup, so a broken
-// setup still fails.
+// requireAuth, not by sign-in, /api/auth/* or /api/me. These tests state the
+// correct behaviour, one per defect. test.fail() comes after the setup, so a
+// broken setup still fails. users-api.spec.ts covers a route using requireAuth.
 import { expect, test } from "@playwright/test";
 import { SIGN_IN_PATH, expectOnLogin, signInViaApi, submitLogin } from "./support/auth";
 import { createThrowawayUser, getDbUser, setActive } from "./support/db";
