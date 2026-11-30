@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -6,11 +7,14 @@ import { Button } from "@/components/ui/button";
 export default function Layout() {
   const { data: session } = authClient.useSession();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { pathname } = useLocation();
 
   async function handleSignOut() {
     await authClient.signOut();
     navigate("/login", { replace: true });
+    // Drops cached API data so it does not outlive the session.
+    queryClient.clear();
   }
 
   if (pathname === "/login") return <Outlet />;

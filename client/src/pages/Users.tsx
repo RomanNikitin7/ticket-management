@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
+import { authClient } from "@/lib/auth-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,11 +22,6 @@ type User = {
   createdAt: string;
 };
 
-type State =
-  | { status: "loading" }
-  | { status: "error" }
-  | { status: "ready"; users: User[] };
-
 const roleLabels: Record<User["role"], string> = {
   admin: "Admin",
   agent: "Agent",
@@ -32,31 +29,25 @@ const roleLabels: Record<User["role"], string> = {
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
+async function fetchUsers(signal: AbortSignal) {
+  const { data } = await axios.get<{ users: User[] }>("/api/users", { signal });
+  // Axios does not reject a body that is not valid JSON.
+  if (!Array.isArray(data.users)) throw new Error("GET /api/users: unexpected response");
+  return data.users;
+}
+
 export default function Users() {
-  const [state, setState] = useState<State>({ status: "loading" });
-  // Changing this runs the request again.
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: "loading" });
-
-    async function load() {
-      try {
-        const response = await fetch("/api/users", { signal: controller.signal });
-        if (!response.ok) throw new Error(`GET /api/users: ${response.status}`);
-        const { users }: { users: User[] } = await response.json();
-        setState({ status: "ready", users });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        console.error(error);
-        setState({ status: "error" });
-      }
-    }
-    load();
-
-    return () => controller.abort();
-  }, [attempt]);
+  const { data: session } = authClient.useSession();
+  const {
+    data: users,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
+    // The user id keeps one account from seeing another's cached list.
+    queryKey: ["users", session?.user.id],
+    queryFn: ({ signal }) => fetchUsers(signal),
+  });
 
   return (
     <section>
@@ -64,28 +55,24 @@ export default function Users() {
       <p className="mt-2 text-lg text-ink/70">Everyone with an account.</p>
 
       <div className="mt-8">
-        {state.status === "loading" && (
+        {isPending ? (
           <p role="status" className="text-sm text-ink/70">
             Loading users...
           </p>
-        )}
-
-        {state.status === "error" && (
+        ) : isError ? (
+          // Checked before the data, so a failed refetch hides the cached list.
           <div
             role="alert"
             className="flex flex-wrap items-center gap-3 rounded-md border border-alert/30 bg-alert/5 px-4 py-3"
           >
             <p className="text-sm font-medium text-alert">Could not load users.</p>
-            <Button type="button" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+            <Button type="button" variant="outline" onClick={() => refetch()}>
               Try again
             </Button>
           </div>
-        )}
-
-        {state.status === "ready" &&
-          (state.users.length === 0 ? (
-            <p className="text-sm text-ink/70">No users yet.</p>
-          ) : (
+        ) : users.length === 0 ? (
+          <p className="text-sm text-ink/70">No users yet.</p>
+        ) : (
             <div className="overflow-hidden rounded-xl bg-paper ring-1 ring-ink/10">
               <Table aria-label="Users">
                 <TableHeader>
@@ -98,7 +85,7 @@ export default function Users() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {state.users.map((user) => (
+                  {users.map((user) => (
                     <TableRow key={user.id}>
                       <TableCell className="px-4 py-3 font-semibold">{user.name}</TableCell>
                       <TableCell className="px-4 py-3">{user.email}</TableCell>
@@ -123,7 +110,7 @@ export default function Users() {
                 </TableBody>
               </Table>
             </div>
-          ))}
+        )}
       </div>
     </section>
   );

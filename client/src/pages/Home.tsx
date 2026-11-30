@@ -1,14 +1,21 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
+
+async function fetchHealth(signal: AbortSignal) {
+  const { data } = await axios.get<{ status?: string }>("/api/health", {
+    signal,
+    // 503 is also a health answer: the API is up, the database is not.
+    validateStatus: (code) => code === 200 || code === 503,
+  });
+  return data.status ?? "unreachable";
+}
 
 export default function Home() {
-  const [status, setStatus] = useState("checking");
-
-  useEffect(() => {
-    fetch("/api/health")
-      .then((r) => r.json())
-      .then((data) => setStatus(data.status))
-      .catch(() => setStatus("unreachable"));
-  }, []);
+  const { data, isPending, isError } = useQuery({
+    queryKey: ["health"],
+    queryFn: ({ signal }) => fetchHealth(signal),
+  });
+  const status = isPending ? "checking" : isError ? "unreachable" : data;
 
   return (
     <section>

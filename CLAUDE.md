@@ -30,9 +30,10 @@ Tests live in `e2e/`. Setup, commands and testing rules are in `.claude/agents/e
 
 ### Writing tests
 
-Always use the `e2e-test-writer` subagent (Agent tool, `subagent_type: "e2e-test-writer"`) to write, update or fix e2e tests; do not write them in the main session. This is a standing request to spawn it.
+E2e tests are written, updated and fixed only by the `e2e-test-writer` subagent (Agent tool, `subagent_type: "e2e-test-writer"`), never in the main session. For the cases under **When**, this is a standing request to spawn it.
 
-- **When:** a request for e2e tests, a new or changed user-facing flow (login, routing, roles, tickets), or a failing e2e test. For a new feature, run it after the feature works.
+- **When:** only for a new page or a change to access rights (who may open a page or call an API route: sign-in requirements, roles, deactivated users), or when the user asks for e2e tests. For a new page, run it after the page works. This overrides the broader triggers in the agent's own description.
+- **Not for:** refactoring (such as switching the HTTP or data-fetching library) or other changes. Run the existing tests to check them; if a test fails because the app broke, fix the app. If the test itself needs changing, tell the user and ask before spawning the subagent.
 - **Prompt:** it does not see the conversation, so include the feature or flow, the changed files, the expected behavior (including who may access it and what should fail), and the error output when fixing a test.
 - **One at a time:** do not run several in parallel; they share the test database and ports.
 - **Afterwards:** it does not change application code. Check its changes, then tell the user what it added, the test results and any app bugs it found. Fix app bugs outside the subagent, then run it again to verify.
@@ -40,6 +41,8 @@ Always use the `e2e-test-writer` subagent (Agent tool, `subagent_type: "e2e-test
 ## Conventions
 
 - Use Bun, not npm/yarn/pnpm, for installs and scripts.
+- Client HTTP requests to our API use Axios, not `fetch` (auth calls go through `authClient`).
+- Client server data goes through React Query, now called TanStack Query (`@tanstack/react-query`, `useQuery`/`useMutation`), not `useEffect` + state. Pass the query's `signal` to Axios. The `QueryClient` in `client/src/main.tsx` turns automatic retries off. Include the user id in the query key of data that needs a sign-in; sign-out (`Layout.tsx`) clears the cache.
 - UI: shadcn/ui (style `base-nova`, built on Base UI) in `client/src/components/ui/`. Prefer these components over hand-rolled markup. Add more with `cd client && bunx --bun shadcn@latest add <name>`. The `@/` alias maps to `client/src/`.
 - After `shadcn add`, check that `client/src/lib/utils.ts` still defines `cn` with `clsx` + `tailwind-merge` (the CLI may regenerate it as `export { cn } from "cn"` and install an unrelated `cn` package; remove it) and that new files import `cn` from `@/lib/utils`.
 - Theme: shadcn CSS variables plus project colors (`ink`, `desk`, `paper`, `highlight`, `alert`) live in `client/src/index.css`.
