@@ -20,9 +20,42 @@ cd client && bun run dev      # web on http://localhost:5173
 
 - Needs Node 24: Vite, `tsc` and Playwright run under Node. This machine uses nvm and also has Node 12, which fails with "Cannot use import statement outside a module"; run `nvm use 24.18.0`.
 - The Vite proxy targets `127.0.0.1:3000` (not `localhost`, which may resolve to `::1`, where the API does not listen). Open the app at `http://localhost:5173`, the origin the API trusts. `API_URL` overrides the proxy target.
-- Install dependencies per folder: `bun install` inside `server/`, `client/` and `e2e/`. The root `package.json` is not a project; it provides the `test:e2e` shortcut.
+- Install dependencies per folder: `bun install` inside `server/`, `client/` and `e2e/`. The root `package.json` is not a project; it provides the `test:e2e` and `test:components` shortcuts.
 - Typecheck: `bun run typecheck` in each of the three folders
 - Build client: `cd client && bun run build`
+
+## Component tests (Vitest + React Testing Library)
+
+Component tests check one page or component in jsdom, with the API mocked. Server behavior, access rights, routing and real browser flows belong in e2e tests. Write component tests in the main session; the `e2e-test-writer` rules below apply only to e2e tests.
+
+Config: `client/vitest.config.ts` (jsdom, reuses the Vite config); setup: `client/src/test/setup.ts` (jest-dom matchers, cleanup).
+
+### Writing tests
+
+- Put the file next to the code as `<Name>.test.tsx`. `client/src/pages/Users.test.tsx` is the reference example.
+- Vitest globals are off: import `describe`, `it`, `expect` and `vi` from `vitest`.
+- Render components that use React Query with `renderWithQuery` from `@/test/render-with-query`. Each call gets a new `QueryClient` with `retry: false`; to test caching, pass one client from `createTestQueryClient()` to both renders. Put other shared test helpers in `client/src/test/`.
+- Mock the API with `vi.spyOn(axios, "get").mockImplementation(get)`, where `const get = vi.fn()`; reset `get` in `beforeEach` (`restoreMocks` restores the spy after each test). With `vi.mock("axios")` instead, `vi.mocked(axios)` does not type nested methods such as `axios.get`.
+- Mock the session with `vi.mock("@/lib/auth-client")`.
+- Query by role or accessible name first, then text. Elements with neither, such as skeletons, can be found by `data-slot`.
+- Use `findBy*` for content that appears after a request and `queryBy*` to assert absence. Use `userEvent` for interactions. To check an in-between state, keep the response pending and settle it in the test; do not use fixed delays.
+- Cover the states the component has (loading, data, empty, error and retry), not styling or library behavior. Make expected values such as dates independent of the machine's locale.
+- Check that a new test fails when the behavior it covers is broken, then restore the code.
+
+### Running tests
+
+```
+cd client && bun run test              # all, once
+cd client && bun run test:watch        # rerun on changes (does not exit on its own)
+cd client && bun run test Users        # files whose path contains "Users"
+cd client && bun run test -t "caching" # tests whose name matches
+bun run test:components                # all, from the repo root
+```
+
+- Use `bun run test`, not `bun test`, which starts Bun's own test runner instead of Vitest.
+- No server or database is needed.
+- After changing a component or its tests, run the tests, then `bun run typecheck` in `client/`: Vitest does not check types.
+- If a test fails, find the cause: fix the app if it is wrong, or update the test if the behavior changed on purpose. Do not weaken or skip tests to make them pass.
 
 ## E2E tests (Playwright)
 
