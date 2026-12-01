@@ -3,8 +3,7 @@ import cors from "cors";
 import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 import { auth } from "./auth";
 import { prisma } from "./db";
-import { requireAdmin } from "./middleware/require-admin";
-import { requireAuth } from "./middleware/require-auth";
+import { usersRouter } from "./routes/users";
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -51,21 +50,7 @@ app.get("/api/me", async (req, res) => {
   res.json(session);
 });
 
-// Admin only. Select fields explicitly so credentials and sessions never leak.
-app.get("/api/users", requireAuth, requireAdmin, async (_req, res) => {
-  const users = await prisma.user.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      active: true,
-      createdAt: true,
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
-  res.json({ users });
-});
+app.use("/api/users", usersRouter);
 
 // Must stay last. Logs the details and returns no internals to the client.
 const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {

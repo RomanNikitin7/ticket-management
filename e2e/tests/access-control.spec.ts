@@ -1,5 +1,6 @@
 // Client-side routing and roles. These checks cannot prove any server-side
-// role enforcement: users-api.spec.ts covers that for GET /api/users.
+// role enforcement: users-api.spec.ts covers that for GET /api/users, and
+// create-user-api.spec.ts for POST /api/users.
 import { expect, test, type Page } from "@playwright/test";
 import {
   expectOnLogin,

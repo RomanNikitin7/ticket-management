@@ -81,7 +81,10 @@ E2e tests are written, updated and fixed only by the `e2e-test-writer` subagent 
 - Theme: shadcn CSS variables plus project colors (`ink`, `desk`, `paper`, `highlight`, `alert`) live in `client/src/index.css`.
 - TypeScript 7: do not set `baseUrl` in `tsconfig.json`; the `@/*` alias uses `paths` only.
 - TypeScript strict mode. API routes live under `/api`.
+- Express 5 passes errors thrown in `async` handlers and middleware to the error handler, so do not wrap them in `try/catch` only to forward errors or return a 500. Use `try/catch` only when a specific error needs a different response, such as 409 or 503, and rethrow all others.
+- Validate input with Zod. On the server, check every request body with a schema (`safeParse`) and respond 400 if it is invalid. Client forms use react-hook-form with `zodResolver`. Client checks do not replace server checks.
 - Ticket statuses: `open`, `resolved`, `closed`. Categories: general question, technical question, refund request. Roles: `admin`, `agent`.
+- In server code, never write a role as a string literal. Use the `Role` enum that Prisma generates from `server/prisma/schema.prisma` (`Role.admin`, `Role.agent`, `Object.values(Role)` for all of them), imported from `generated/client`.
 
 ## Authentication
 
@@ -90,14 +93,16 @@ Better Auth (email + password) with Prisma/PostgreSQL. Config in `server/src/aut
 - Sessions are stored in the database (no cookie cache or secondary storage); they last 7 days and are extended at most once a day.
 - Rate limiting is enabled only when `NODE_ENV=production` (3 requests per 10s on sign-in). `bun run start` sets it; any other way of running in production must set it too. The client IP comes from `x-client-ip`, which `index.ts` sets from the socket address. This assumes direct connections (or the local Vite proxy); behind a reverse proxy, reconfigure it or all users share one limit.
 - The API listens on `127.0.0.1` unless `HOST` is set. The error handler at the end of `index.ts` must stay after all routes so errors never expose internals.
-- Public sign-up is disabled (`disableSignUp: true`). Accounts are created only by scripts (the first-admin seed and the e2e database reset) or, later, by an admin through user management. Scripts use `createUser` in `server/prisma/create-user.ts`, which does not check password strength.
+- Public sign-up is disabled (`disableSignUp: true`). Accounts are created only by scripts (the first-admin seed and the e2e database reset) or by an admin through `POST /api/users`. Both use `createUser` in `server/prisma/create-user.ts`, which does not validate its input: the route does, the scripts do not.
 - `user.role` (`admin` | `agent`, default `agent`) and `user.active` (default `true`) are extra fields with `input: false`, so clients can never set them. `active` is checked only by `requireAuth`: sign-in, `/api/auth/*` and `/api/me` do not enforce it yet.
 - First admin: set `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` in `server/.env`, then `cd server && bun run db:seed` (idempotent). Other env vars (see `server/.env.example`): `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CLIENT_URL` (trusted origin, default `http://localhost:5173`), `HOST` and `PORT`.
 - `GET /api/me` returns the current session or 401. Protect new API routes with the middleware in `server/src/middleware/`: `requireAuth` (401 without a session, 403 if `user.active` is false, sets `req.user`), then `requireAdmin` (403 unless admin) for admin routes: `app.get(path, requireAuth, requireAdmin, handler)`.
 - Client: `client/src/lib/auth-client.ts` (`authClient`, same origin via the Vite proxy). `ProtectedRoute` redirects unauthenticated users to `/login`; the login page (`client/src/pages/Login.tsx`) uses react-hook-form + Zod and redirects signed-in users to `/`. `Layout` hides the header on `/login`.
 - Admin-only features (user management) must check `role === "admin"` on the server; hiding UI is not enough.
 - `/users` (`client/src/pages/Users.tsx`) is admin-only. `AdminRoute` (`client/src/components/AdminRoute.tsx`, nested inside `ProtectedRoute` in `App.tsx`) redirects non-admins to `/`, and `Layout` shows the "Users" nav link only to admins. This is client-side only; every user-management API must enforce the role on the server.
-- `GET /api/users` (`server/src/index.ts`, `requireAuth` + `requireAdmin`) returns `{ users }` with only `id`, `name`, `email`, `role`, `active` and `createdAt`, oldest first, without pagination. `Users.tsx` shows it as a read-only table; creating, editing and deactivating users is not built yet. Keep the explicit `select` so credentials and sessions are never returned.
+- The `/api/users` routes are an Express `Router` in `server/src/routes/users.ts`, mounted in `index.ts` after `express.json()` and before the error handler. Add new user routes there.
+- `GET /api/users` (`requireAuth` + `requireAdmin`) returns `{ users }` with only `id`, `name`, `email`, `role`, `active` and `createdAt`, oldest first, without pagination. `Users.tsx` loads it and shows it with `client/src/components/UsersTable.tsx` (the table and its loading skeleton); editing and deactivating users is not built yet. Keep the explicit `select` so credentials and sessions are never returned.
+- `POST /api/users` (`requireAuth` + `requireAdmin`) creates an active `agent` from `{ name, email, password }`; other fields such as `role` are ignored. It responds 201 (no body), 400 for invalid input or 409 if the email is taken. The rules (name at least 3 characters after trimming, valid email, password 8 to 128 characters) are in `server/src/user-schema.ts` and repeated in `client/src/components/CreateUserDialog.tsx` (the "New user" dialog on `/users`); change both together.
 - `authClient` uses `inferAdditionalFields` (`client/src/lib/auth-client.ts`) so `session.user.role` is typed. When adding extra user fields on the server, mirror them there.
 
 ## Security

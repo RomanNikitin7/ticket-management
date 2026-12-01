@@ -22,6 +22,12 @@ export const storageStatePath = {
 
 export type Credentials = { email: string; password: string };
 
+/**
+ * For clients and browser contexts created by hand. Without it, Playwright gives
+ * them the storageState that the test opted in to with test.use.
+ */
+export const signedOutState = { cookies: [], origins: [] };
+
 // Read lazily: the values come from server/.env.test via the config.
 export function sharedUser(role: "admin" | "agent") {
   const prefix = `E2E_${role.toUpperCase()}`;
@@ -87,7 +93,7 @@ export async function signInViaApi(
 /** Status of GET /api/me for a client that sends exactly these headers. */
 export async function meStatusWith(baseURL: string, headers: Record<string, string>) {
   // A new client has its own, empty cookie jar.
-  const client = await playwrightRequest.newContext({ baseURL });
+  const client = await playwrightRequest.newContext({ baseURL, storageState: signedOutState });
   const response = await client.get("/api/me", { headers });
   const status = response.status();
   await client.dispose();

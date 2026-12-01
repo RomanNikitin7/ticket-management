@@ -1,6 +1,7 @@
-// The /users page: the read-only user list, its loading, error and empty
-// states, and its caching. users-api.spec.ts covers the server rules;
-// access-control.spec.ts covers routing and the header link.
+// The /users page: the user list, its loading, error and empty states, and its
+// caching. create-user.spec.ts covers the New user dialog; users-api.spec.ts and
+// create-user-api.spec.ts cover the server rules; access-control.spec.ts covers
+// routing and the header link.
 import { expect, test, type Page } from "@playwright/test";
 import {
   expectOnLogin,
@@ -80,6 +81,7 @@ test.describe("as an agent", () => {
 
     await expectSignedIn(page);
     await expect(page.getByRole("table")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New user" })).toHaveCount(0);
     await expect(page.getByText(sharedUser("admin").email)).toHaveCount(0);
     expect(requests).toEqual([]);
   });
@@ -158,13 +160,14 @@ test.describe("as an admin", () => {
     });
   }
 
-  test("offers no way to create, edit or deactivate users", async ({ page }) => {
+  test("has New user as its only control: rows cannot be edited or deactivated", async ({ page }) => {
     await page.goto("/users");
     await expectUserList(page);
 
     const main = page.getByRole("main");
+    const table = main.getByRole("table");
     // Control: the scope holds the list, so the empty counts below mean something.
-    await expect(main.getByRole("table")).toBeVisible();
+    await expect(table).toBeVisible();
     for (const role of [
       "button",
       "link",
@@ -174,8 +177,16 @@ test.describe("as an admin", () => {
       "combobox",
       "menuitem",
     ] as const) {
-      await expect(main.getByRole(role), role).toHaveCount(0);
+      await expect(table.getByRole(role), `${role} in the table`).toHaveCount(0);
+      // The only control on the whole page content is the New user button.
+      await expect(main.getByRole(role), role).toHaveCount(role === "button" ? 1 : 0);
     }
+    const newUser = main.getByRole("button", { name: "New user", exact: true });
+    await expect(newUser).toBeVisible();
+    // It sits above the list.
+    const buttonBox = (await newUser.boundingBox())!;
+    const tableBox = (await table.boundingBox())!;
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(tableBox.y);
   });
 
   test("shows a loading message while the request is in flight", async ({ page }) => {

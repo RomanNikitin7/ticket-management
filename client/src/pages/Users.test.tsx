@@ -141,14 +141,15 @@ describe("with users", () => {
     expect(rows.map((row) => cellTexts(row)[0])).toEqual(["Alex Agent", "Ada Admin"]);
   });
 
-  it("is read-only", async () => {
+  it("offers only creating users: the rows are read-only", async () => {
     get.mockResolvedValue(respondWith(users));
 
     renderWithQuery(<Users />);
-    await findTable();
+    const table = await findTable();
 
+    expect(screen.getByRole("button", { name: "New user" })).toBeInTheDocument();
     for (const role of ["button", "link", "textbox", "checkbox", "combobox"]) {
-      expect(screen.queryByRole(role)).not.toBeInTheDocument();
+      expect(within(table).queryByRole(role)).not.toBeInTheDocument();
     }
   });
 
