@@ -1,6 +1,6 @@
 // Component tests for the user list page. The API (Axios) and the session are
 // mocked; e2e/tests/users*.spec.ts cover the real server and access rules.
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -161,6 +161,56 @@ describe("with users", () => {
     expect(await screen.findByText("No users yet.")).toBeInTheDocument();
     expect(queryTable()).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("New user dialog", () => {
+  const queryDialog = () => screen.queryByRole("dialog", { name: "New user" });
+
+  async function openDialog() {
+    get.mockResolvedValue(respondWith(users));
+    const user = userEvent.setup();
+    renderWithQuery(<Users />);
+    await findTable();
+    expect(queryDialog()).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "New user" }));
+    await screen.findByRole("dialog", { name: "New user" });
+    return user;
+  }
+
+  const expectClosed = () => waitFor(() => expect(queryDialog()).not.toBeInTheDocument());
+
+  it("is shown when New user is clicked", async () => {
+    await openDialog();
+
+    expect(queryDialog()).toBeInTheDocument();
+  });
+
+  it("is hidden when Escape is pressed", async () => {
+    const user = await openDialog();
+
+    await user.keyboard("{Escape}");
+
+    await expectClosed();
+  });
+
+  it("is hidden by a click outside it", async () => {
+    const user = await openDialog();
+    // The backdrop has no role or text, so it is found by shadcn's data-slot.
+    const backdrop = document.querySelector('[data-slot="dialog-overlay"]');
+
+    await user.click(backdrop!);
+
+    await expectClosed();
+  });
+
+  it("stays open on a click inside it", async () => {
+    const user = await openDialog();
+
+    await user.click(screen.getByRole("heading", { name: "New user" }));
+
+    expect(queryDialog()).toBeInTheDocument();
   });
 });
 

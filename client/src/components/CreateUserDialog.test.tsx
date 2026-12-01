@@ -1,5 +1,5 @@
 // The API (Axios) is mocked; server validation and access rules are e2e tests.
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios, { AxiosError, type AxiosResponse } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -80,6 +80,11 @@ describe("CreateUserDialog", () => {
       values: { ...valid, password: "1234567" },
       message: "Password must be at least 8 characters.",
     },
+    {
+      when: "the password has 129 characters",
+      values: { ...valid, password: "p".repeat(129) },
+      message: "Password must be at most 128 characters.",
+    },
   ])("does not submit when $when", async ({ values, message }) => {
     const user = await openDialog();
 
@@ -87,6 +92,21 @@ describe("CreateUserDialog", () => {
     await submit(user);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shows all three messages when the empty form is submitted", async () => {
+    const user = await openDialog();
+
+    await submit(user);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+        "Name must be at least 3 characters.",
+        "Enter a valid email address.",
+        "Password must be at least 8 characters.",
+      ]),
+    );
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -133,6 +153,48 @@ describe("CreateUserDialog", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText("Email")).toHaveValue(valid.email);
     expect(screen.getByRole("button", { name: "Create user" })).toBeEnabled();
+  });
+
+  it("can be corrected and sent again after a taken email", async () => {
+    post.mockRejectedValueOnce(httpError(409)).mockResolvedValueOnce({ status: 201 });
+    const user = await openDialog();
+    await fill(user, valid);
+    await submit(user);
+    await screen.findByRole("alert");
+
+    const email = screen.getByLabelText("Email");
+    await user.clear(email);
+    await user.type(email, "free@example.com");
+    await submit(user);
+
+    await expectClosed();
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(post).toHaveBeenLastCalledWith("/api/users", {
+      ...valid,
+      email: "free@example.com",
+    });
+  });
+
+  it("is not closed by a late response after being closed and opened again", async () => {
+    let respond!: (value: unknown) => void;
+    post.mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    const client = createTestQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const user = await openDialog(client);
+    await fill(user, valid);
+    await submit(user);
+    await screen.findByRole("button", { name: "Creating user" });
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await expectClosed();
+    await user.click(screen.getByRole("button", { name: "New user" }));
+    await user.type(await screen.findByLabelText("Name"), "Next");
+
+    await act(async () => respond({ status: 201 }));
+
+    // The user was still created, so the list is refreshed.
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["users"] }));
+    expect(screen.getByRole("dialog", { name: "New user" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Name")).toHaveValue("Next");
   });
 
   it("opens empty again after being closed", async () => {

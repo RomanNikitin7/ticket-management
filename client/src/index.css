@@ -134,6 +134,11 @@
   html {
     @apply font-sans;
   }
+  /* Tailwind 4 leaves buttons with the default cursor. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 /* Keep Chrome's autofill from painting its blue/yellow background on inputs. */
